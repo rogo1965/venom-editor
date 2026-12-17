@@ -1,0 +1,67 @@
+# Builds Venom Editor for macOS (Apple Silicon) and Windows on GitHub's servers.
+# Push this folder to a GitHub repository, open the "Actions" tab, run "Build Venom Editor",
+# then download the zip files under "Artifacts" when it finishes (about 10-15 minutes).
+name: Build Venom Editor
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+
+jobs:
+  macos:
+    runs-on: macos-14          # Apple Silicon runner
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES=arm64
+
+      - name: Build
+        run: cmake --build build --config Release --target VenomEditor_VST3 VenomEditor_AU VenomEditor_Standalone VenomSysExTest -- -quiet
+
+      - name: Test SysEx layer
+        run: ./build/VenomSysExTest_artefacts/Release/VenomSysExTest
+
+      - name: Ad-hoc sign and package
+        run: |
+          OUT="VenomEditor-macOS-AppleSilicon"
+          mkdir -p "$OUT"
+          A=build/VenomEditor_artefacts/Release
+          cp -R "$A/VST3/Venom Editor.vst3" "$OUT/"
+          cp -R "$A/AU/Venom Editor.component" "$OUT/"
+          cp -R "$A/Standalone/Venom Editor.app" "$OUT/"
+          for b in "$OUT/Venom Editor.vst3" "$OUT/Venom Editor.component" "$OUT/Venom Editor.app"; do
+            codesign --force --deep --sign - "$b"
+          done
+          cp INSTALL-macOS.txt "$OUT/"
+          ditto -c -k --keepParent "$OUT" "$OUT.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VenomEditor-macOS-AppleSilicon
+          path: VenomEditor-macOS-AppleSilicon.zip
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      - name: Build
+        run: cmake --build build --config Release --target VenomEditor_VST3 VenomEditor_Standalone VenomSysExTest
+      - name: Test SysEx layer
+        run: build\VenomSysExTest_artefacts\Release\VenomSysExTest.exe
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "VenomEditor-Windows"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item -Recurse "build/VenomEditor_artefacts/Release/VST3/Venom Editor.vst3" $out
+          Copy-Item "build/VenomEditor_artefacts/Release/Standalone/Venom Editor.exe" $out
+          Compress-Archive -Path $out -DestinationPath "$out.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VenomEditor-Windows-MSVC
+          path: VenomEditor-Windows.zip
