@@ -3,6 +3,9 @@
 # then download the zip files under "Artifacts" when it finishes (about 10-15 minutes).
 name: Build Venom Editor
 
+permissions:
+  contents: write              # lets the release job attach the zips to a GitHub Release
+
 on:
   workflow_dispatch:
   push:
@@ -65,3 +68,22 @@ jobs:
         with:
           name: VenomEditor-Windows-MSVC
           path: VenomEditor-Windows.zip
+
+  # When a version tag (v0.6, v0.7...) is pushed, publish both zips as a GitHub Release.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ macos, windows ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/*.zip \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Venom Editor ${GITHUB_REF_NAME}" \
+            --notes "macOS (Apple Silicon): VST3 + AU + app. Windows: VST3 + exe. See INSTALL-macOS.txt / README.md."
