@@ -11,7 +11,7 @@ on:
 
 jobs:
   macos:
-    runs-on: macos-14          # Apple Silicon runner
+    runs-on: macos-latest      # Apple Silicon runner
     steps:
       - uses: actions/checkout@v4
 
@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+        run: cmake -S . -B build -A x64      # newest Visual Studio on the runner
       - name: Build
         run: cmake --build build --config Release --target VenomEditor_VST3 VenomEditor_Standalone VenomSysExTest
       - name: Test SysEx layer
